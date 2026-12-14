@@ -1,5 +1,10 @@
 package com.bank.transaction.controller;
 
+import com.bank.transaction.dto.ProductReport;
+import com.bank.transaction.dto.ProductTypeSummary;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import com.bank.transaction.dto.TransactionRequest;
 import com.bank.transaction.dto.TransactionResponse;
 import com.bank.transaction.mapper.TransactionMapper;
@@ -49,6 +54,26 @@ public class TransactionController {
             transactions = service.findAll();
         }
         return transactions.map(TransactionMapper::toResponse);
+    }
+
+    @GetMapping("/reports/general")
+    public Single<List<ProductTypeSummary>> generalReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.generalReport(from, to);
+    }
+
+    @GetMapping("/reports/products/{productId}")
+    public Single<ProductReport> productReport(
+            @PathVariable String productId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.productReport(productId, from, to);
+    }
+
+    @GetMapping("/reports/cards/{productId}/last-movements")
+    public Flowable<TransactionResponse> lastCardMovements(@PathVariable String productId) {
+        return service.lastCardMovements(productId).map(TransactionMapper::toResponse);
     }
 
     @GetMapping("/{id}")

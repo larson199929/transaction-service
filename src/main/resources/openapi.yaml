@@ -67,6 +67,71 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TransactionResponse'
+  /api/v1/transactions/reports/general:
+    get:
+      tags: [Reports]
+      summary: Reporte general por tipo de producto
+      description: Totales de movimientos, montos y comisiones por tipo de producto entre dos fechas (incluidas).
+      operationId: generalReport
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Resumen por tipo de producto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductTypeSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/v1/transactions/reports/products/{productId}:
+    get:
+      tags: [Reports]
+      summary: Reporte completo de un producto
+      description: Movimientos y totales de un producto entre dos fechas (incluidas).
+      operationId: productReport
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Reporte del producto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/v1/transactions/reports/cards/{productId}/last-movements:
+    get:
+      tags: [Reports]
+      summary: Últimos 10 movimientos de una tarjeta
+      description: Últimos 10 movimientos de una tarjeta de crédito o débito, del más reciente al más antiguo.
+      operationId: lastCardMovements
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Últimos movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
   /api/v1/transactions/{id}:
     parameters:
       - name: id
@@ -120,7 +185,60 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 components:
+  parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      description: Fecha inicial (yyyy-MM-dd)
+      schema:
+        type: string
+        format: date
+        example: '2026-12-01'
+    To:
+      name: to
+      in: query
+      required: true
+      description: Fecha final (yyyy-MM-dd)
+      schema:
+        type: string
+        format: date
+        example: '2026-12-31'
   schemas:
+    ProductTypeSummary:
+      type: object
+      properties:
+        productType:
+          $ref: '#/components/schemas/ProductType'
+        totalMovements:
+          type: integer
+          format: int64
+        totalAmount:
+          type: number
+        totalCommission:
+          type: number
+    ProductReport:
+      type: object
+      properties:
+        productId:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        totalMovements:
+          type: integer
+          format: int64
+        totalAmount:
+          type: number
+        totalCommission:
+          type: number
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionResponse'
     ProductType:
       type: string
       enum: [ACCOUNT, CREDIT, CREDIT_CARD, DEBIT_CARD]
@@ -181,7 +299,7 @@ components:
           type: string
   responses:
     BadRequest:
-      description: Validación incumplida (VALIDATION_ERROR)
+      description: Validación incumplida (VALIDATION_ERROR, INVALID_DATE_RANGE)
       content:
         application/json:
           schema:
