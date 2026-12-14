@@ -1,0 +1,194 @@
+openapi: 3.0.3
+info:
+  title: transaction-service
+  description: >
+    Movimientos de todos los productos bancarios (cuentas, créditos y tarjetas).
+    account-service y credit-service registran aquí cada movimiento.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8084
+    description: Local
+tags:
+  - name: Transactions
+    description: Registro y consulta de movimientos
+paths:
+  /api/v1/transactions:
+    post:
+      tags: [Transactions]
+      summary: Registrar un movimiento
+      description: La fecha se asigna automáticamente. Lo invocan account-service y credit-service.
+      operationId: createTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionRequest'
+            example:
+              productId: 6b1d955f61bf6a8e695d50cb
+              productType: ACCOUNT
+              customerId: 6b1d955f61bf6a8e695d50aa
+              type: DEPOSIT
+              amount: 100
+              description: Depósito en ventanilla
+      responses:
+        '201':
+          description: Movimiento registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    get:
+      tags: [Transactions]
+      summary: Listar movimientos
+      description: >
+        Con productId devuelve los movimientos de un producto; con customerId, los de un cliente;
+        sin parámetros, todos. Ordenados del más reciente al más antiguo.
+      operationId: findTransactions
+      parameters:
+        - name: productId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: customerId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+  /api/v1/transactions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Id del movimiento (MongoDB)
+        schema:
+          type: string
+    get:
+      tags: [Transactions]
+      summary: Obtener un movimiento por id
+      operationId: findTransactionById
+      responses:
+        '200':
+          description: Movimiento encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Transactions]
+      summary: Corregir la descripción de un movimiento
+      description: Solo modifica description; monto, tipo y fecha no se cambian.
+      operationId: updateTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionRequest'
+      responses:
+        '200':
+          description: Movimiento actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Transactions]
+      summary: Eliminar un movimiento
+      operationId: deleteTransaction
+      responses:
+        '204':
+          description: Movimiento eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  schemas:
+    ProductType:
+      type: string
+      enum: [ACCOUNT, CREDIT, CREDIT_CARD, DEBIT_CARD]
+    TransactionType:
+      type: string
+      enum: [DEPOSIT, WITHDRAWAL, PAYMENT, CHARGE, TRANSFER_IN, TRANSFER_OUT, COMMISSION]
+    TransactionRequest:
+      type: object
+      required: [productId, productType, customerId, type, amount]
+      properties:
+        productId:
+          type: string
+        productType:
+          $ref: '#/components/schemas/ProductType'
+        customerId:
+          type: string
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+        commission:
+          type: number
+          minimum: 0
+          description: 0 si no se envía
+        description:
+          type: string
+    TransactionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        productId:
+          type: string
+        productType:
+          $ref: '#/components/schemas/ProductType'
+        customerId:
+          type: string
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+        commission:
+          type: number
+        date:
+          type: string
+          format: date-time
+        description:
+          type: string
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+  responses:
+    BadRequest:
+      description: Validación incumplida (VALIDATION_ERROR)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Movimiento no encontrado (NOT_FOUND)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
